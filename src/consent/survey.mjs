@@ -31,8 +31,8 @@ function area(rows) {
 }
 
 export function inspectPermission(recording, draft) {
-  const output = compile(recording, draft.grants, draft.cuts);
-  const original = partition(recording, draft.grants);
+  const output = compile(recording, draft.grants, draft.cuts, 'public', draft.bleeds ?? []);
+  const original = partition(recording, draft.grants, 0, recording.durationMs, draft.bleeds ?? []);
   return {
     id: recording.id,
     recording: recording.title,

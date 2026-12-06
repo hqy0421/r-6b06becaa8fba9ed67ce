@@ -2,7 +2,7 @@ import { framesPerMs, sampleRate } from '../fixtures/catalog.mjs';
 import { covers } from '../consent/ranges.mjs';
 import { layoutCuts } from '../edit/cuts.mjs';
 
-export function partition(recording, grants, start = 0, end = recording.durationMs) {
+export function partition(recording, grants, start = 0, end = recording.durationMs, bleeds = []) {
   const boundaries = new Set([start, end]);
   for (const track of recording.tracks) {
     for (const [first, last] of [...track.speech, ...grants[track.id]]) {
@@ -10,29 +10,62 @@ export function partition(recording, grants, start = 0, end = recording.duration
       if (start < last && last < end) boundaries.add(last);
     }
   }
+  for (const mark of bleeds) {
+    if (start < mark.start && mark.start < end) boundaries.add(mark.start);
+    if (start < mark.end && mark.end < end) boundaries.add(mark.end);
+  }
 
   const times = [...boundaries].sort((a, b) => a - b);
   return times.slice(0, -1).map((first, index) => {
+    const regionEnd = times[index + 1];
     const active = recording.tracks.filter(track => covers(track.speech, first));
     const kept = active.filter(track => covers(grants[track.id], first)).map(track => track.id);
-    return {
-      start: first, end: times[index + 1],
+    const region = {
+      start: first, end: regionEnd,
       active: active.map(track => track.id), kept,
       blocked: active.filter(track => !kept.includes(track.id)).map(track => track.id)
     };
+    // 串声标记只影响发布混音：标记区间与各方许可边界共同切出的小截内，
+    // 串入者许可状态恒定。串入者此刻未许可时，沾声的麦计入 bleedMuted。
+    if (bleeds.length) {
+      const bleedHits = [];
+      const bleedMuted = new Set();
+      for (const mark of bleeds) {
+        if (!covers([[mark.start, mark.end]], first)) continue;
+        const licensed = covers(grants[mark.intruder] ?? [], first);
+        bleedHits.push({ id: mark.id, mic: mark.mic, intruder: mark.intruder, licensed });
+        if (!licensed && kept.includes(mark.mic)) bleedMuted.add(mark.mic);
+      }
+      region.bleedHits = bleedHits;
+      region.bleedMuted = [...bleedMuted];
+    }
+    return region;
   });
 }
 
-export function compile(recording, grants, cuts, mode = 'public') {
+export function compile(recording, grants, cuts, mode = 'public', bleeds = []) {
   if (mode !== 'public' && mode !== 'original') throw new RangeError('试听模式无效。');
   const layout = layoutCuts(cuts);
-  const regions = layout.flatMap(cut => partition(recording, grants, cut.start, cut.end).map(region => ({
-    ...region,
-    cutId: cut.id,
-    outputStart: cut.outputStart + region.start - cut.start,
-    outputEnd: cut.outputStart + region.end - cut.start,
-    voices: mode === 'original' ? region.active : region.kept
-  })));
+  const regions = layout.flatMap(cut => partition(recording, grants, cut.start, cut.end, bleeds).map(region => {
+    // 原带校对永远使用各麦录到的实况（active），串声门控只作用于发布混音。
+    const mutedByBleed = mode === 'public' ? region.bleedMuted ?? [] : [];
+    const kept = mode === 'public'
+      ? region.kept.filter(id => !mutedByBleed.includes(id))
+      : region.kept;
+    const blocked = mode === 'public'
+      ? [...new Set([...region.blocked, ...mutedByBleed])]
+      : region.blocked;
+    return {
+      ...region,
+      kept,
+      blocked,
+      bleedMuted: mutedByBleed,
+      cutId: cut.id,
+      outputStart: cut.outputStart + region.start - cut.start,
+      outputEnd: cut.outputStart + region.end - cut.start,
+      voices: mode === 'original' ? region.active : kept
+    };
+  }));
   return { mode, layout, regions, durationMs: layout.at(-1)?.outputEnd ?? 0 };
 }
 

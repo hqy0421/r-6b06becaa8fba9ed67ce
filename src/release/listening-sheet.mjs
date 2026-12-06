@@ -1,4 +1,5 @@
 import { inspectPermission } from "../consent/survey.mjs";
+import { unlicensedBleedSlices } from "../consent/bleed.mjs";
 
 function safe(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -54,16 +55,25 @@ function people(lane) {
 
 export function listeningSheet(recording, draft, notes = []) {
   const report = inspectPermission(recording, draft);
+  const trackName = id => recording.tracks.find(track => track.id === id)?.name ?? id;
   const cuts = report.segments.map(cut => [
     cut.id, when(cut.start, cut.end), when(cut.outputStart, cut.outputEnd),
     seconds(cut.groups.mixed), seconds(cut.groups.blockedOnly),
   ]);
+  const bleedRows = (draft.bleeds ?? []).map(mark => {
+    const slices = unlicensedBleedSlices(draft.grants, mark);
+    const detail = slices.length
+      ? slices.map(slice => when(slice.start, slice.end)).join("；")
+      : "标记全程串入者已许可，该麦保留";
+    return [trackName(mark.mic) + " 的麦", trackName(mark.intruder), when(mark.start, mark.end), detail];
+  });
   const noteRows = notes.map(note => [note.title, note.kind, when(note.start, note.end), note.remark || "—"]);
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     "<title>" + safe(recording.title) + " · 出片审阅</title><style>" + css + "</style><main><header><h1>" +
     safe(recording.title) + " · 出片审阅</h1><p>按当前许可和成片顺序列出原带位置与各类发声时长。</p></header><article>" +
     "<h2>成片结构</h2><dl>" + list(count(report.released)) + "</dl>" + people(report.released) +
     "</article><h2>各摘录在成片的位置</h2>" + table(["摘录", "原带", "成片", "部分屏蔽", "全部屏蔽"], cuts) +
+    (bleedRows.length ? "<h2>串声标记</h2>" + table(["沾串声的麦", "串入的人", "标记区间", "串入者未许可的小截（该麦移出发布混音）"], bleedRows) : "") +
     (noteRows.length ? "<h2>原带审片书签</h2>" + table(["标题", "类别", "原带时间", "说明"], noteRows) : "") +
     "</main></html>";
 }

@@ -34,10 +34,11 @@ function paint(canvas, model, active) {
 }
 
 function csv(rows) {
-  const title = ["摘录", "原带开始ms", "原带结束ms", "成片开始ms", "成片结束ms", "情况", "保留", "屏蔽"];
+  const title = ["摘录", "原带开始ms", "原带结束ms", "成片开始ms", "成片结束ms", "情况", "保留", "屏蔽", "串声移出"];
   const fields = rows.map(item => [
     item.cutId, item.start, item.end, item.outputStart, item.outputEnd, modeLabels[item.mode],
     item.kept.join("、"), item.blocked.join("、"),
+    (item.bleed ?? []).map(pair => pair.mic + "沾" + pair.intruder).join("、"),
   ]);
   return "\uFEFF" + [title, ...fields].map(row => row.map(item => '"' + String(item).replaceAll('"', '""') + '"')
     .join(",")).join("\r\n") + "\r\n";
@@ -68,8 +69,12 @@ export function timelineDesk(dialog, recording, draft, go) {
 
   function rowDetails(row) {
     selected = row;
+    const bleedText = (row.bleed ?? []).length
+      ? node("p", "串声：" + row.bleed.map(pair => pair.mic + " 的麦沾到 " + pair.intruder + " 的声音；该截串入者未获许可，这支麦已移出发布混音。").join(" "))
+      : null;
     inspector.replaceChildren(node("h3", row.cutId + " · " + modeLabels[row.mode]),
       node("p", "成片 " + time(row.outputStart, row.outputEnd) + " 对应原带 " + time(row.start, row.end)),
+      bleedText,
       button("把该段送回剪辑台", () => {
         dialog.close();
         go(row.start, row.end);
@@ -86,9 +91,10 @@ export function timelineDesk(dialog, recording, draft, go) {
     }
     stats.replaceChildren(metric("成片总时长（秒）", seconds(timeline.duration)), metric("显示段", rows.length),
       metric("显示段总时长（秒）", seconds(rows.reduce((sum, row) => sum + row.end - row.start, 0))));
-    grid.replaceChildren(rows.length ? table(["成片时间", "原带", "状态", "保留声部", "屏蔽声部"], rows.map(row => [
+    grid.replaceChildren(rows.length ? table(["成片时间", "原带", "状态", "保留声部", "屏蔽声部", "串声移出"], rows.map(row => [
       button(time(row.outputStart, row.outputEnd), () => rowDetails(row)), time(row.start, row.end), modeLabels[row.mode],
       row.kept.join("、") || "—", row.blocked.join("、") || "—",
+      (row.bleed ?? []).map(pair => pair.mic + "沾" + pair.intruder).join("、") || "—",
     ])) : node("p", "没有符合条件的片段。"));
     requestAnimationFrame(() => { if (dialog.open && canvas.isConnected) paint(canvas, timeline, selected); });
   }

@@ -4,7 +4,7 @@ import { framesPerMs } from "../fixtures/catalog.mjs";
 import { partition, waveform } from "../audio/mix.mjs";
 import { button, dialogTitle, field, label, metric, node, seconds, select, status, table, time } from "./widgets.mjs";
 
-function graphics(canvas, data, window, chosen, track, grants) {
+function graphics(canvas, data, window, chosen, track, grants, bleeds = []) {
   const box = canvas.getBoundingClientRect();
   if (!box.width) return;
   const density = globalThis.devicePixelRatio || 1;
@@ -24,6 +24,32 @@ function graphics(canvas, data, window, chosen, track, grants) {
       const right = position(Math.min(end, window.end));
       context.fillRect(x, 0, right - x, height);
     }
+  }
+  // 串声标记：琥珀色斜纹带，只画当前选中的这支麦。
+  for (const mark of bleeds) {
+    if (mark.mic !== track || mark.end <= window.start || mark.start >= window.end) continue;
+    const x = position(Math.max(mark.start, window.start));
+    const right = position(Math.min(mark.end, window.end));
+    const bandWidth = Math.max(2, right - x);
+    context.save();
+    context.beginPath();
+    context.rect(x, 0, bandWidth, height);
+    context.clip();
+    context.fillStyle = "rgba(190, 122, 44, 0.20)";
+    context.fillRect(x, 0, bandWidth, height);
+    context.strokeStyle = "rgba(150, 88, 26, 0.55)";
+    context.lineWidth = Math.max(1, density);
+    const gap = 8 * density;
+    for (let hx = x - height; hx < right + height; hx += gap) {
+      context.beginPath();
+      context.moveTo(hx, height);
+      context.lineTo(hx + height, 0);
+      context.stroke();
+    }
+    context.restore();
+    context.strokeStyle = "#a8641f";
+    context.lineWidth = Math.max(1, density * 1.2);
+    context.strokeRect(x + .5, .5, Math.max(1, bandWidth - 1), height - 1);
   }
   if (chosen.start < window.end && chosen.end > window.start) {
     const first = position(chosen.start);
@@ -131,7 +157,7 @@ export function waveDesk(dialog, recording, draft, stems, selection, sendSelecti
   });
 
   function paint() {
-    graphics(display, stems[pick.value], visible, selected, pick.value, draft.grants);
+    graphics(display, stems[pick.value], visible, selected, pick.value, draft.grants, draft.bleeds ?? []);
   }
 
   function show() {
@@ -141,15 +167,22 @@ export function waveDesk(dialog, recording, draft, stems, selection, sendSelecti
     origin.disabled = released.disabled = !ready;
     stats.replaceChildren(metric("当前片段", time(selected.start, selected.end)),
       metric("显示范围", time(visible.start, visible.end)), metric("范围毫秒数", visible.end - visible.start));
-    const active = partition(recording, draft.grants, visible.start, visible.end);
-    rows.replaceChildren(table(["原带区间", "该声部", "发布表现"], active.map(row => [
-      button(time(row.start, row.end), () => {
-        selected = { start: row.start, end: row.end };
-        show();
-      }),
-      row.active.includes(pick.value) ? "有发声" : "无发声",
-      row.kept.includes(pick.value) ? "可听" : row.blocked.includes(pick.value) ? "屏蔽" : "无声音",
-    ])));
+    const active = partition(recording, draft.grants, visible.start, visible.end, draft.bleeds ?? []);
+    rows.replaceChildren(table(["原带区间", "该声部", "发布表现"], active.map(row => {
+      let status;
+      if (!row.active.includes(pick.value)) status = "无发声";
+      else if (row.bleedMuted?.includes(pick.value)) status = "串声移出";
+      else if (row.kept.includes(pick.value)) status = "可听";
+      else status = "屏蔽";
+      return [
+        button(time(row.start, row.end), () => {
+          selected = { start: row.start, end: row.end };
+          show();
+        }),
+        row.active.includes(pick.value) ? "有发声" : "无发声",
+        status,
+      ];
+    })));
     more.disabled = visible.end - visible.start <= 250;
     less.disabled = visible.end - visible.start >= recording.durationMs;
     requestAnimationFrame(() => { if (dialog.open && display.isConnected) paint(); });

@@ -1,4 +1,5 @@
 import { normalizeGrants } from '../consent/ranges.mjs';
+import { normalizeBleeds } from '../consent/bleed.mjs';
 import { normalizeCuts } from '../edit/cuts.mjs';
 
 export const storageKey = 'foldtone.drafts.v1';
@@ -6,6 +7,7 @@ export const storageKey = 'foldtone.drafts.v1';
 export function initialDraft(recording) {
   return {
     grants: normalizeGrants(recording, recording.defaultGrants),
+    bleeds: [],
     cuts: recording.defaultCuts.map(([start, end], index) => ({ id: 'cut-' + (index + 1), start, end }))
   };
 }
@@ -26,6 +28,7 @@ export function restoreDrafts(recordings, raw) {
     }
     return [recording.id, {
       grants: normalizeGrants(recording, draft.grants),
+      bleeds: normalizeBleeds(recording, draft.bleeds ?? []),
       cuts: normalizeCuts(draft.cuts, recording.durationMs)
     }];
   }));

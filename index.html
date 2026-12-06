@@ -63,6 +63,21 @@
             <button type="submit" class="primary">添加许可</button>
           </form>
           <div id="grants"></div>
+
+          <section class="bleed-box" aria-labelledby="bleed-title">
+            <h3 id="bleed-title">串声标记</h3>
+            <p class="section-note">两人同时开口时，一支麦可能收到另一人的声音。只在沾到串声的那支麦上标出一段，并选择串入的人；串入者在这段的任一截没有许可，就仅把这支麦在那一截移出发布混音，其他麦继续可听。原带试听仍保留这支麦录到的实况。</p>
+            <form id="bleed-form" class="entry">
+              <label>沾串声的麦<select id="bleed-mic"></select></label>
+              <label>串入的人<select id="bleed-intruder"></select></label>
+              <div class="numbers">
+                <label>开始（秒）<input id="bleed-start" inputmode="decimal" required placeholder="如 3.500"></label>
+                <label>结束（秒）<input id="bleed-end" inputmode="decimal" required placeholder="如 4.800"></label>
+              </div>
+              <button type="submit" class="primary">添加串声标记</button>
+            </form>
+            <div id="bleeds" class="bleed-list"></div>
+          </section>
         </section>
 
         <section id="source" class="panel">

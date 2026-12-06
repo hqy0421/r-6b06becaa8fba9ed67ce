@@ -1,10 +1,10 @@
-const version = "foldtone-shell-v1";
+const version = "foldtone-shell-v2";
 const root = self.location.origin;
 const pages = [
   "/", "/index.html", "/styles.css", "/workshop.css", "/manifest.webmanifest", "/icon.svg",
   "/src/fixtures/catalog.mjs", "/src/audio/levels.mjs", "/src/audio/mix.mjs", "/src/audio/monitor.mjs",
   "/src/audio/spectrum.mjs",
-  "/src/consent/compare.mjs", "/src/consent/ranges.mjs", "/src/consent/survey.mjs",
+  "/src/consent/compare.mjs", "/src/consent/ranges.mjs", "/src/consent/bleed.mjs", "/src/consent/survey.mjs",
   "/src/edit/bookmarks.mjs", "/src/edit/cuts.mjs", "/src/edit/selection.mjs",
   "/src/playback/cue-time.mjs", "/src/playback/monitor.mjs", "/src/playback/player.mjs",
   "/src/playback/timeline.mjs",

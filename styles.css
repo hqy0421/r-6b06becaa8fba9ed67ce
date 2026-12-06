@@ -71,6 +71,17 @@ details summary { min-height: 44px; display: list-item; padding: .6rem 0; cursor
 .regions button:focus-visible { outline-offset: -3px; }
 .region-time { font-variant-numeric: tabular-nums; font-size: .8rem; }
 .region-status { font-weight: 450; color: var(--muted); font-size: .8rem; }
+.region-bleed { color: #8a5418; }
+.bleed-box { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px dashed var(--line); }
+.bleed-box h3 { font-size: 1rem; margin-bottom: .25rem; }
+.bleed-form { margin-block: .7rem .4rem; }
+.bleed-list { display: grid; gap: .2rem; }
+.bleed-empty { color: var(--muted); font-size: .85rem; line-height: 1.55; padding: .4rem 0; }
+.bleed-mark { border-top: 1px solid var(--line); padding: .6rem 0 .3rem; }
+.bleed-mark .ranges button { border-color: #d9b483; background: #fdf6ea; color: #7a4413; font-size: .82rem; font-weight: 600; }
+.bleed-state { font-size: .8rem; line-height: 1.5; margin: .15rem 0 .25rem; }
+.bleed-state.is-blocked { color: #8a5418; }
+.bleed-state.is-open { color: var(--accent); }
 .cuts { margin-top: 1rem; }
 .cuts li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 56px; padding: .45rem 0; }
 .cut-label { display: grid; gap: .2rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
